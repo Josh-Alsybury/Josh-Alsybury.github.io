@@ -2,30 +2,99 @@ import * as THREE from 'three';
 import { loadModel } from './objects.js';
 import { CSS3DRenderer, CSS3DObject } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 
-// SCENE
+const BASE = import.meta.env.BASE_URL;
+
+// ============================================================
+// GAME DATA — this is the only part you need to edit.
+//
+// type: 'model' -> FBX file (like the phone)
+//       'icon'  -> PNG on a plane (put the file in public/Images/)
+//       'box'   -> placeholder cube (swap to 'icon' or 'model' later)
+//
+// position: [x, y, z]   size: rough world size (also sets label height)
+// images:   screenshots shown on the LEFT panel
+// links:    buttons shown on the RIGHT panel
+// ============================================================
+const games = [
+  {
+    id: 'phone',
+    title: 'PHONE GAME',
+    type: 'model',
+    model: `${BASE}Models/Phone.fbx`,
+    modelScale: 0.01,
+    led: true, // attaches the blinking red LED
+    position: [3.5, 1.5, -5],
+    size: 2,
+    description: 'Short description of this game goes here. What it is, what you did on it, the tools used.',
+    images: [`${BASE}Images/phone1.png`, `${BASE}Images/phone2.png`],
+    links: [
+      { label: 'PLAY ON ITCH.IO', url: 'https://jbatiger.itch.io/dead-line' },
+      { label: 'MORE INFO', url: 'https://github.com/Josh-Alsybury' }
+    ]
+  },
+  {
+    id: 'game2',
+    title: 'GAME TWO',
+    type: 'box',
+    color: 0x00ffff,
+    position: [-4.5, 0.5, -7],
+    size: 1.5,
+    description: 'Description for game two.',
+    images: [`${BASE}Images/game2_1.png`],
+    links: [{ label: 'PLAY', url: 'https://example.com' }]
+  },
+  {
+    id: 'game3',
+    title: 'GAME THREE',
+    type: 'box',
+    color: 0xffaa00,
+    position: [1, 4, -11],
+    size: 1.5,
+    description: 'Description for game three.',
+    images: [`${BASE}Images/game3_1.png`],
+    links: [{ label: 'PLAY', url: 'https://example.com' }]
+  },
+  {
+    id: 'game4',
+    title: 'GAME FOUR',
+    type: 'box', // change to 'icon' and add  icon: `${BASE}Images/game4_icon.png`
+    color: 0xff00ff,
+    position: [-9, 4, -12],
+    size: 1.5,
+    description: 'Description for game four.',
+    images: [`${BASE}Images/game4_1.png`],
+    links: [{ label: 'PLAY', url: 'https://example.com' }]
+  },
+  {
+    id: 'game5',
+    title: 'GAME FIVE',
+    type: 'box',
+    color: 0x66ff66,
+    position: [9, -1.5, -10],
+    size: 1.5,
+    description: 'Description for game five.',
+    images: [`${BASE}Images/game5_1.png`],
+    links: [{ label: 'PLAY', url: 'https://example.com' }]
+  }
+];
+
+// ============================================================
+// SCENE / CAMERA / RENDERERS
+// ============================================================
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x00001a); 
+scene.background = new THREE.Color(0x00001a);
 scene.fog = new THREE.FogExp2(0x00001a, 0.02);
 
-// CAMERA
-const camera = new THREE.PerspectiveCamera(
-  75,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  1000
-);
-
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
 const initialCameraPosition = new THREE.Vector3(0, 0, 8);
 camera.position.copy(initialCameraPosition);
 
-// RENDERER
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(0.4);
 renderer.domElement.style.imageRendering = 'pixelated';
 document.body.appendChild(renderer.domElement);
 
-// CSS3D RENDERER (for diegetic HUD panels living in 3D space)
 const cssRenderer = new CSS3DRenderer();
 cssRenderer.setSize(window.innerWidth, window.innerHeight);
 cssRenderer.domElement.style.position = 'absolute';
@@ -34,9 +103,10 @@ cssRenderer.domElement.style.left = '0';
 cssRenderer.domElement.style.pointerEvents = 'none';
 document.body.appendChild(cssRenderer.domElement);
 
-// LIGHTING
-const ambient = new THREE.AmbientLight(0x1a1a2e, 2);
-scene.add(ambient);
+// ============================================================
+// LIGHTING (ambient bumped up so dark models are visible)
+// ============================================================
+scene.add(new THREE.AmbientLight(0x2a2a4e, 3));
 
 const cyanLight = new THREE.DirectionalLight(0x00ffff, 1.5);
 cyanLight.position.set(5, 10, 5);
@@ -46,170 +116,267 @@ const pinkLight = new THREE.PointLight(0xff00ff, 2, 50);
 pinkLight.position.set(-5, 5, 5);
 scene.add(pinkLight);
 
+// ============================================================
+// RED BLINKING LED (attached to the phone when it loads)
+// ============================================================
+const led = new THREE.Mesh(
+  new THREE.SphereGeometry(0.1, 8, 8),
+  new THREE.MeshBasicMaterial({ color: 0xff0000 })
+);
 
-// RED BLINKING LED
-const ledGeo = new THREE.SphereGeometry(0.10, 8, 8);
-const ledMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-const led = new THREE.Mesh(ledGeo, ledMat);
-led.position.set(3.58, 2.7, -4.7); // roughly matches phone's position, slightly in front
-
-
-// FLOATING BOX FACTORY
-function createFloatingBox(x, y, z, color) {
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = new THREE.MeshToonMaterial({
-    color: color,
-    emissive: color,
-    emissiveIntensity: 0.4
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(x, y, z);
-  scene.add(mesh);
-  return mesh;
-}
-
-const box1 = createFloatingBox(3, 2, -5, 0xff00ff);
-const box2 = createFloatingBox(-4, 1, -8, 0x00ffff);
-const box3 = createFloatingBox(2, 3, -12, 0xffaa00);
-
-// WORLD BACK BUTTON
-const backGeo = new THREE.PlaneGeometry(1.5, 0.6);
-const backMat = new THREE.MeshBasicMaterial({
-  color: 0xffffff,
-  transparent: true,
-  opacity: 0.9
-});
-const backButtonMesh = new THREE.Mesh(backGeo, backMat);
+// ============================================================
+// BACK BUTTON
+// ============================================================
+const backButtonMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.5, 0.6),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+);
 backButtonMesh.visible = false;
 scene.add(backButtonMesh);
 
-// LEFT PANEL — images/screenshots
+// ============================================================
+// GAME OBJECTS
+// ============================================================
+const clickableObjects = [backButtonMesh];
+
+function registerGame(game, obj) {
+  game.object = obj;
+  game.baseScale = obj.scale.clone();
+  clickableObjects.push(obj);
+}
+
+// make dark FBX materials glow a little so they read against the dark bg
+const MODEL_GLOW = 0x1a4a5a;
+function addGlow(model) {
+  model.traverse((child) => {
+    if (!child.isMesh) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    mats.forEach((m) => {
+      if (m && m.emissive) {
+        m.emissive.set(MODEL_GLOW);
+        m.emissiveIntensity = 1;
+      }
+    });
+  });
+}
+
+function createGameObject(game) {
+  const [x, y, z] = game.position;
+
+  if (game.type === 'model') {
+    loadModel(game.model, scene, { position: game.position, scale: game.modelScale ?? 0.01 })
+      .then((model) => {
+        model.position.set(x, y, z);
+        model.scale.setScalar(game.modelScale ?? 0.01);
+        addGlow(model);
+
+        if (game.led) {
+          model.add(led);
+          led.scale.set(100, 100, 100);
+          led.position.set(70.8, 90.0, -40);
+        }
+
+        registerGame(game, model);
+      })
+      .catch((err) => console.error(`Failed to load ${game.model}:`, err));
+    return;
+  }
+
+  let obj;
+
+  if (game.type === 'icon') {
+    const tex = new THREE.TextureLoader().load(game.icon);
+    tex.magFilter = THREE.NearestFilter; // keeps the pixels crunchy
+    tex.minFilter = THREE.NearestFilter;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    obj = new THREE.Mesh(
+      new THREE.PlaneGeometry(game.size, game.size),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+    );
+  } else {
+    obj = new THREE.Mesh(
+      new THREE.BoxGeometry(game.size, game.size, game.size),
+      new THREE.MeshToonMaterial({
+        color: game.color,
+        emissive: game.color,
+        emissiveIntensity: 0.4
+      })
+    );
+  }
+
+  obj.position.set(x, y, z);
+  scene.add(obj);
+  registerGame(game, obj);
+}
+
+// floating title under each object
+function createLabel(game) {
+  const div = document.createElement('div');
+  div.textContent = game.title;
+  div.style.cssText = `
+    color: #00ffff; font-family: monospace; font-size: 28px; letter-spacing: 3px;
+    text-shadow: 0 0 8px #00ffff; white-space: nowrap; opacity: 0.8;
+    pointer-events: none; user-select: none;
+  `;
+  const label = new CSS3DObject(div);
+  label.scale.set(0.012, 0.012, 0.012);
+  label.position.set(game.position[0], game.position[1] - (game.size * 0.5 + 0.8), game.position[2]);
+  scene.add(label);
+}
+
+games.forEach((game, i) => {
+  game.phase = i * 1.7; // so they don't all bob in sync
+  createGameObject(game);
+  createLabel(game);
+});
+
+// walk up from a hit mesh to find which game it belongs to
+function findGame(hitObject) {
+  let o = hitObject;
+  while (o) {
+    const game = games.find((g) => g.object === o);
+    if (game) return game;
+    o = o.parent;
+  }
+  return null;
+}
+
+// ============================================================
+// PANELS (one left + one right, reused for every game)
+// ============================================================
+const panelBase = `
+  width: 300px; height: 400px; box-sizing: border-box; padding: 16px;
+  background: rgba(0, 20, 120, 0.55); border: 2px solid #00ffff;
+  color: white; font-family: monospace; overflow-y: auto;
+  pointer-events: auto;
+`;
+
 const leftDiv = document.createElement('div');
-leftDiv.style.width = '300px';
-leftDiv.style.height = '400px';
-leftDiv.style.background = 'blue';
-leftDiv.style.color = 'white';
-leftDiv.style.display = 'flex';
-leftDiv.style.alignItems = 'center';
-leftDiv.style.justifyContent = 'center';
-leftDiv.style.fontFamily = 'sans-serif';
-leftDiv.innerText = 'LEFT PANEL';
+leftDiv.className = 'panel';
+leftDiv.style.cssText = panelBase + 'display:flex; flex-direction:column; gap:10px;';
+
+const rightDiv = document.createElement('div');
+rightDiv.className = 'panel';
+rightDiv.style.cssText = panelBase;
 
 const leftPanel = new CSS3DObject(leftDiv);
-leftPanel.scale.set(0.008, 0.008, 0.008);
-leftPanel.position.set(-1, 3, -5);       // to the left of the phone (phone sits around x=3)
-leftPanel.rotation.y = Math.PI / 6;      // angled ~30° to face inward, toward the phone
-leftDiv.style.opacity = '0.5';
-leftPanel.visible = false;
-scene.add(leftPanel);
-
-// RIGHT PANEL — description
-const rightDiv = document.createElement('div');
-rightDiv.style.width = '300px';
-rightDiv.style.height = '400px';
-rightDiv.style.background = 'blue';
-rightDiv.style.color = 'white';
-rightDiv.style.display = 'flex';
-rightDiv.style.alignItems = 'center';
-rightDiv.style.justifyContent = 'center';
-rightDiv.style.fontFamily = 'sans-serif';
-rightDiv.innerText = 'RIGHT PANEL';
-
 const rightPanel = new CSS3DObject(rightDiv);
-rightPanel.scale.set(0.008, 0.008, 0.008);
-rightPanel.position.set(7, 3, -5);      // to the right of the phone
-rightPanel.rotation.y = -Math.PI / 6;   // angled the opposite way, also facing inward
-rightDiv.style.opacity = '0.5';
-rightPanel.visible = false;
-scene.add(rightPanel);
+for (const p of [leftPanel, rightPanel]) {
+  p.scale.set(0.008, 0.008, 0.008);
+  p.visible = false;
+  scene.add(p);
+}
+leftPanel.rotation.y = Math.PI / 6;
+rightPanel.rotation.y = -Math.PI / 6;
 
-// RAYCASTER
-const raycaster = new THREE.Raycaster();
-const mouse = new THREE.Vector2();
+function fillPanels(game) {
+  leftDiv.innerHTML = game.images
+    .map(
+      (src) =>
+        `<img src="${src}" style="width:100%; image-rendering:pixelated; border:1px solid #00ffff;" alt="${game.title} screenshot">`
+    )
+    .join('');
 
-const clickableObjects = [box1, box2, box3, backButtonMesh];
+  rightDiv.innerHTML = `
+    <h2 style="margin:0 0 12px; font-size:20px; letter-spacing:2px; color:#00ffff;">${game.title}</h2>
+    <p style="margin:0 0 18px; font-size:14px; line-height:1.5;">${game.description}</p>
+    ${game.links
+      .map(
+        (l) => `<a href="${l.url}" target="_blank" rel="noopener"
+          style="display:block; margin-bottom:8px; padding:10px; text-align:center; letter-spacing:2px;
+                 background:#ff00ff; color:white; text-decoration:none; border:2px solid white;">
+          ${l.label}</a>`
+      )
+      .join('')}
+  `;
+}
 
-let phoneModel = null;
-loadModel(`${import.meta.env.BASE_URL}Models/Phone.fbx`, scene, { position: [3, 2, -5], scale: 0.05 })
-.then((model) => {
-    phoneModel = model;
-    model.scale.set(0.01, 0.01, 0.01);
+function positionPanels(pos) {
+  leftPanel.position.set(pos.x - 3.5, pos.y + 0.5, pos.z);
+  rightPanel.position.set(pos.x + 3.5, pos.y + 0.5, pos.z);
+}
 
-    model.add(led);
-    led.scale.set(100, 100, 100);
-    led.position.set(70.8, 90.0, -40);
-    
-    clickableObjects.push(model);
-    scene.remove(box1); 
-
-    const index = clickableObjects.indexOf(box1);
-    if (index !== -1) {
-      clickableObjects.splice(index, 1);
-    }
-  })
-  .catch((err) => console.error('Failed to load FBX:', err));
-
-
+// ============================================================
 // CAMERA STATE
+// ============================================================
 let cameraTargetPosition = null;
-let activeSection = null;
-let isFocused = false;
+let activeGame = null;
+let hoveredGame = null;
+let mouseX = 0;
+let mouseY = 0;
 
+function focusGame(game) {
+  activeGame = game;
 
-// RESET CAMERA
+  const pos = new THREE.Vector3(...game.position);
+  fillPanels(game);
+  positionPanels(pos);
+  leftPanel.visible = true;
+  rightPanel.visible = true;
+
+  cameraTargetPosition = pos.clone().add(new THREE.Vector3(0, 0, 4));
+  backButtonMesh.visible = true;
+}
+
 function resetCamera() {
-  activeSection = null;
-  isFocused = false;
+  activeGame = null;
   cameraTargetPosition = initialCameraPosition.clone();
   backButtonMesh.visible = false;
   leftPanel.visible = false;
   rightPanel.visible = false;
 }
 
-// CLICK HANDLER
-document.addEventListener('click', (event) => {
+// ============================================================
+// INPUT
+// ============================================================
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
 
-  mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-  mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-
+// only raycast things that are actually visible (hidden back button
+// would otherwise still be hittable)
+function castAt(clientX, clientY) {
+  mouse.x = (clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
-  const intersects = raycaster.intersectObjects(clickableObjects, true); // recursive: true - needed to detect clicks on the phone model's child meshes
+  const targets = clickableObjects.filter((o) => o.visible);
+  return raycaster.intersectObjects(targets, true);
+}
 
-  if (intersects.length === 0) return;
+document.addEventListener('click', (event) => {
+  // clicks on the HTML panels (links, scrolling) shouldn't touch the 3D scene
+  if (event.target.closest('.panel')) return;
 
-  const target = intersects[0].object;
+  const hits = castAt(event.clientX, event.clientY);
+
+  if (hits.length === 0) {
+    if (activeGame) resetCamera();
+    return;
+  }
+
+  const target = hits[0].object;
 
   if (target === backButtonMesh) {
     resetCamera();
     return;
   }
 
-  // Figure out if we clicked a child mesh belonging to the phone model
-  let clickedRoot = target;
-  if (phoneModel && phoneModel.getObjectById(target.id)) {
-    clickedRoot = phoneModel;
-  }
-
-  if (target === box1) activeSection = 'projects';
-  if (target === box2) activeSection = 'about';
-  if (target === box3) activeSection = 'contact';
-  if (clickedRoot === phoneModel) {
-    activeSection = 'projects';
-    leftPanel.visible = true;
-    rightPanel.visible = true;
-  }
-
-  const worldPos = new THREE.Vector3();
-  clickedRoot.getWorldPosition(worldPos);
-
-  const offset = new THREE.Vector3(0, 0, 4);
-  cameraTargetPosition = worldPos.clone().add(offset);
-  isFocused = true;
-
-  backButtonMesh.visible = true;
+  const game = findGame(target);
+  if (game) focusGame(game);
 });
 
-// RESIZE
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && activeGame) resetCamera();
+});
+
+document.addEventListener('mousemove', (event) => {
+  mouseX = (event.clientX / window.innerWidth - 0.5) * 2;
+  mouseY = (event.clientY / window.innerHeight - 0.5) * 2;
+
+  const hits = castAt(event.clientX, event.clientY);
+  renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'default';
+  hoveredGame = hits.length > 0 ? findGame(hits[0].object) : null;
+});
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -217,89 +384,111 @@ window.addEventListener('resize', () => {
   cssRenderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// MOUSE DRIFT
-let mouseX = 0;
-let mouseY = 0;
+// ============================================================
+// BACKGROUND: STARS + RISING DUST
+// ============================================================
+const starCount = 2000;
+const starPositions = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount * 3; i++) {
+  starPositions[i] = (Math.random() - 0.5) * 200;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+scene.add(
+  new THREE.Points(
+    starGeo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.1, transparent: true, opacity: 0.8 })
+  )
+);
 
-document.addEventListener('mousemove', (event) => {
-  mouseX = (event.clientX / window.innerWidth - 0.5) * 2;
-  mouseY = (event.clientY / window.innerHeight - 0.5) * 2;
-});
+const dustCount = 250;
+const dustPositions = new Float32Array(dustCount * 3);
+const dustSpeeds = new Float32Array(dustCount);
+for (let i = 0; i < dustCount; i++) {
+  dustPositions[i * 3] = (Math.random() - 0.5) * 40;
+  dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 20;
+  dustPositions[i * 3 + 2] = -Math.random() * 25;
+  dustSpeeds[i] = 0.005 + Math.random() * 0.015;
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+scene.add(
+  new THREE.Points(
+    dustGeo,
+    new THREE.PointsMaterial({ color: 0x66ffff, size: 0.12, transparent: true, opacity: 0.5 })
+  )
+);
 
+// ============================================================
 // ANIMATE
+// ============================================================
+const lookTarget = new THREE.Vector3();
+const forward = new THREE.Vector3();
+const scaleTarget = new THREE.Vector3();
+
 function animate() {
   requestAnimationFrame(animate);
+  const t = performance.now() * 0.001;
 
-  box1.rotation.x += 0.01;
-  box2.rotation.y += 0.01;
-  box3.rotation.z += 0.01;
+  // per-game motion: bob + spin + hover scale
+  for (const game of games) {
+    const obj = game.object;
+    if (!obj) continue;
 
-  if (phoneModel) {
-    phoneModel.rotation.y += 0.01;
+    obj.position.y = game.position[1] + Math.sin(t * 1.2 + game.phase) * 0.2;
+
+    if (game.type === 'icon') {
+      obj.rotation.y = Math.sin(t * 0.8 + game.phase) * 0.5; // sway so it never goes edge-on
+    } else if (game.type === 'model') {
+      obj.rotation.y += 0.01;
+    } else {
+      obj.rotation.x += 0.006;
+      obj.rotation.y += 0.01;
+    }
+
+    const factor = game === hoveredGame ? 1.15 : 1;
+    scaleTarget.copy(game.baseScale).multiplyScalar(factor);
+    obj.scale.lerp(scaleTarget, 0.15);
   }
 
+  // dust drifts upward and wraps
+  for (let i = 0; i < dustCount; i++) {
+    dustPositions[i * 3 + 1] += dustSpeeds[i];
+    if (dustPositions[i * 3 + 1] > 10) dustPositions[i * 3 + 1] = -10;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+
+  // camera fly-to
   if (cameraTargetPosition) {
     camera.position.lerp(cameraTargetPosition, 0.08);
-
     if (camera.position.distanceTo(cameraTargetPosition) < 0.05) {
       camera.position.copy(cameraTargetPosition);
       cameraTargetPosition = null;
     }
   }
 
-
-    // BLINK THE LED
+  // LED blink
   const blink = Math.sin(Date.now() * 0.005) > 0;
   led.material.color.setHex(blink ? 0xff0000 : 0x330000);
 
-  if (!isFocused) {
+  if (!activeGame) {
     camera.position.x += (mouseX * 2 - camera.position.x) * 0.02;
     camera.position.y += (-mouseY * 2 - camera.position.y) * 0.02;
     camera.lookAt(0, 0, -10);
   } else {
+    lookTarget.set(...activeGame.position);
+    camera.lookAt(lookTarget);
 
-    const lookAtTarget =
-      activeSection === 'projects'
-        ? box1.position
-        : activeSection === 'about'
-        ? box2.position
-        : box3.position;
-
-    camera.lookAt(lookAtTarget);
-
-    const forward = new THREE.Vector3();
     camera.getWorldDirection(forward);
-
-    backButtonMesh.position.copy(camera.position)
+    backButtonMesh.position
+      .copy(camera.position)
       .add(forward.multiplyScalar(2))
       .add(new THREE.Vector3(0, -1.2, 0));
-
     backButtonMesh.lookAt(camera.position);
   }
 
   renderer.render(scene, camera);
   cssRenderer.render(scene, camera);
 }
-
-// STARS
-const starGeo = new THREE.BufferGeometry();
-const starCount = 2000;
-const starPositions = new Float32Array(starCount * 3);
-
-for (let i = 0; i < starCount * 3; i++) {
-  starPositions[i] = (Math.random() - 0.5) * 200;
-}
-
-starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-
-const starMat = new THREE.PointsMaterial({
-  color: 0xffffff,
-  size: 0.1,
-  transparent: true,
-  opacity: 0.8
-});
-
-const stars = new THREE.Points(starGeo, starMat);
-scene.add(stars);
 
 animate();
