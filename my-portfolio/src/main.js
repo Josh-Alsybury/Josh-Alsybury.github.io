@@ -34,14 +34,17 @@ const games = [
   },
   {
     id: 'game2',
-    title: 'GAME TWO',
-    type: 'box',
-    color: 0x00ffff,
+    title: 'Rhythm Realms',          // swap for the real game name
+    type: 'icon',
+    icon: `${BASE}Images/ICON_big.png`,
     position: [-4.5, 0.5, -7],
-    size: 1.5,
+    size: 3,
     description: 'Description for game two.',
     images: [`${BASE}Images/game2_1.png`],
-    links: [{ label: 'PLAY', url: 'https://example.com' }]
+    links: [
+      { label: 'PLAY', url: 'https://example.com' },
+      { label: 'MORE INFO', url: 'https://showcase.setu.ie/C00285802/index.html' }
+    ]
   },
   {
     id: 'game3',
@@ -184,16 +187,20 @@ function createGameObject(game) {
 
   let obj;
 
-  if (game.type === 'icon') {
-    const tex = new THREE.TextureLoader().load(game.icon);
-    tex.magFilter = THREE.NearestFilter; // keeps the pixels crunchy
-    tex.minFilter = THREE.NearestFilter;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    obj = new THREE.Mesh(
-      new THREE.PlaneGeometry(game.size, game.size),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
-    );
-  } else {
+if (game.type === 'icon') {
+  const tex = new THREE.TextureLoader().load(game.icon, (t) => {
+    const aspect = t.image.width / t.image.height;   // 168/256 ≈ 0.66
+    obj.scale.set(aspect, 1, 1);
+    game.baseScale.copy(obj.scale);
+  });
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  obj = new THREE.Mesh(
+    new THREE.PlaneGeometry(game.size, game.size),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+  );
+} else {
     obj = new THREE.Mesh(
       new THREE.BoxGeometry(game.size, game.size, game.size),
       new THREE.MeshToonMaterial({
